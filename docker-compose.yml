@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  activemq-artemis:
+    image: apache/activemq-artemis:latest
+    container_name: activemq-artemis
+    ports:
+      - "61613:61613"  # STOMP
+      - "5672:5672"    # AMQP
+      - "8161:8161"    # Web Console
+    environment:
+      - ARTEMIS_USERNAME=admin
+      - ARTEMIS_PASSWORD=admin
+      - ANONYMOUS_LOGIN=true
+    volumes:
+      - artemis-data:/var/lib/artemis-instance
+    networks:
+      - artemis-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8161/console"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  python-client:
+    build: .
+    container_name: python-client
+    depends_on:
+      activemq-artemis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    working_dir: /app
+    command: python examples/basic_usage.py
+    networks:
+      - artemis-network
+
+volumes:
+  artemis-data:
+
+networks:
+  artemis-network:
+    driver: bridge
